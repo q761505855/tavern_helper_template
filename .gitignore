@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Dependencies
 node_modules/
 .pnpm-store/
@@ -16,12 +17,20 @@ coverage/
 Thumbs.db
 
 # Logs
+=======
+node_modules
+
+.DS_Store
+Thumbs.db
+
+>>>>>>> dad016e2cc207bf2c1b828b30b83f1a7d13469fb
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+<<<<<<< HEAD
 # Generated declarations
 auto-imports.d.ts
 components.d.ts
@@ -44,3 +53,7 @@ openspec/**/build/
 .kilocode/workflows/
 .roo/commands/
 .roo/skills/
+=======
+auto-imports.d.ts
+components.d.ts
+>>>>>>> dad016e2cc207bf2c1b828b30b83f1a7d13469fb
