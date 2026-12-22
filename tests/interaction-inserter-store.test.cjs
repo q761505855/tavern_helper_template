@@ -62,7 +62,7 @@ function makeSession(id, merged) {
   };
 }
 
-function createStore(message) {
+function createStore(message, savedReply) {
   runtime = {
     requests: [],
     messages: message === undefined ? [] : [{ message_id: 7, message }],
@@ -80,6 +80,7 @@ function createStore(message) {
       },
     },
   };
+  if (savedReply) runtime.variables.chat.interactionInserter.sessions[0].messages.push(savedReply);
   setActivePinia(createPinia());
   return useInteractionStore();
 }
@@ -202,6 +203,15 @@ test('cancel merge warns without changing sessions when there is no current mess
   assert.deepEqual(runtime.setCalls, []);
   assert.equal(store.state.sessions[0].merged, true);
   assert.deepEqual(runtime.warnings, ['当前没有可取消合并的楼层消息']);
+});
+
+test('opening an old chat recovers truncated assistant text from the original reply', () => {
+  const rawContent = '<game>前文\n<span style="color:red">重点</span>后文</game>';
+  const store = createStore(undefined, { id: 'reply', role: 'assistant', content: '前文', rawContent, createdAt: 2 });
+  const reply = store.activeSession.messages[1];
+  assert.equal(store.messageContent(reply), '前文\n重点后文');
+  assert.equal(reply.content, '前文\n重点后文');
+  assert.equal(reply.rawContent, rawContent);
 });
 
 test('message editing exposes raw text but persists the processed body', () => {

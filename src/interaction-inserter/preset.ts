@@ -138,10 +138,13 @@ export function sanitizeInteractionReplyContent(input: string): string {
   );
   const content = primaryContentBlock ? primaryContentBlock[2] : contentWithoutThinking;
 
-  // 标签名允许 . 和 ~, 以覆盖 <think_nya~> 这类自定义标签.
+  // 气泡显示纯文本。先解开排版标签，避免把行首的段落和强调文字当成附加数据删除。
   return content
-    .replace(/(^|\n)[ \t]*<([A-Za-z][\w:.~-]*)(?:[ \t][^>]*)?>[\s\S]*?<\/\2>[ \t]*(?=\n|$)/g, '$1')
-    .replace(/(^|\n)[ \t]*<([A-Za-z][\w:.~-]*)(?:[ \t][^>]*)?>[\s\S]*$/g, '$1')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(?:p|div)\s*>(?!\r?\n)/gi, '\n')
+    .replace(/<\/?(?:p|div|span|strong|b|em|i|u|s|small|mark|font)(?=[\s/>])[^>]*(?:>|$)/gi, '')
+    // 结构化块只隐藏到匹配的结束标签，未闭合的流式块才隐藏到末尾。
+    .replace(/(^|\n)[ \t]*<([A-Za-z][\w:.~-]*)(?:[ \t][^>]*)?>[\s\S]*?(?:<\/\2\s*>|$)/g, '$1')
     .trim();
 }
 

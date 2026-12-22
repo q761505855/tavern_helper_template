@@ -223,7 +223,16 @@ function saveScriptSettings(settings: InteractionSettings) {
 
 function getChatState(): ChatState {
   const variables = getVariables({ type: 'chat' });
-  return ChatStateSchema.parse(_.get(variables, CHAT_VARIABLE_KEY, {}));
+  const state = ChatStateSchema.parse(_.get(variables, CHAT_VARIABLE_KEY, {}));
+  // 旧版可能误删行首 HTML 标签后的正文。恢复显示和后续合并使用的文本，保留原始回复。
+  for (const session of state.sessions) {
+    for (const message of session.messages) {
+      if (message.role === 'assistant' && message.rawContent?.includes('<')) {
+        message.content = sanitizeInteractionReplyContent(message.rawContent);
+      }
+    }
+  }
+  return state;
 }
 
 function saveChatState(state: ChatState) {

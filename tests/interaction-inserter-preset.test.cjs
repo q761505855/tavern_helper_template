@@ -420,6 +420,39 @@ test('unwraps a game block that follows a thinking block with non-word tag chara
   assert.equal(content, '夜雨敲窗。');
 });
 
+test('keeps styled paragraphs and the dialogue following a line-leading span', () => {
+  const raw = [
+    '<think_lingxi>内部说明</think_lingxi>',
+    '<game>',
+    '<p style="color: #8BD6E9;">窗外下起雨来。',
+    '</p>',
+    '“我带了',
+    '<span style="color: #ff7675; font-weight: bold;">两把伞',
+    '</span>呢，分你一把。”',
+    '',
+    '“走吧。”',
+    '</game>',
+    '<summary>摘要</summary>',
+  ].join('\n');
+
+  const text = sanitizeInteractionReplyContent(raw);
+  assert.match(text, /^窗外下起雨来。/);
+  assert.match(text, /我带了\s*两把伞\s*呢，分你一把。/);
+  assert.match(text, /“走吧。”$/);
+  assert.doesNotMatch(text, /<|内部说明|摘要/);
+});
+
+test('keeps streamed formatted text before the span and body close', () => {
+  const start = '<content>前文\n<span style="color: red;">强调';
+  assert.equal(sanitizeInteractionReplyContent(start), '前文\n强调');
+  assert.equal(sanitizeInteractionReplyContent(start + '</span>后文<br>下一行</content>'), '前文\n强调后文\n下一行');
+});
+
+test('hides only the closed metadata block when normal text follows on the same line', () => {
+  const raw = '正文\n<SomeCustomTag>附加信息</SomeCustomTag>还有正文';
+  assert.equal(sanitizeInteractionReplyContent(raw), '正文\n还有正文');
+});
+
 test('shows streamed game content before the closing game tag arrives', () => {
   const content = sanitizeInteractionReplyContent('<think_nya~>\n内心独白\n</think_nya~>\n<game>\n夜雨敲窗，林照');
 
