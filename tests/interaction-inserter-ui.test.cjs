@@ -62,6 +62,16 @@ test('custom API settings use OpenAI model selector without proxy or source mode
   assert.match(appVue, /@click="store\.refreshCustomApiModels"/);
 });
 
+test('request body fields are shown only in custom API mode', () => {
+  const fields = appVue.match(
+    /<div v-if="store\.settings\.api\.mode === 'custom'" class="ii-grid-2 ii-body-params">([\s\S]*?)<\/div>/,
+  );
+  assert.ok(fields);
+  assert.match(fields[1], /v-model="store\.settings\.api\.includeBody"/);
+  assert.match(fields[1], /v-model="store\.settings\.api\.excludeBody"/);
+  assert.match(fields[1], /store\.bodyParamsError/);
+});
+
 test('interaction messages expose edit and delete actions', () => {
   assert.match(appVue, /@click="store\.startEditingMessage\(message\.id\)"/);
   assert.match(appVue, /@click="store\.deleteMessage\(message\.id\)"/);
@@ -106,7 +116,7 @@ test('interaction worldbook entry is cleared on next user message, not after rec
 });
 
 test('interaction content can be inserted into worldbook or current message body', () => {
-  assert.match(storeTs, /insertTarget: z\.enum\(\['worldbook', 'message'\]\)\.prefault\('message'\)/);
+  assert.match(storeTs, /insertTarget: z\.enum\(\['worldbook', 'message', 'user_input'\]\)\.prefault\('message'\)/);
   assert.match(storeTs, /appendInteractionToCurrentMessage/);
   assert.match(storeTs, /setChatMessages/);
   assert.match(appVue, /插入方式/);

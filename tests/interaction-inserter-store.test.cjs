@@ -28,7 +28,11 @@ Object.assign(globalThis, {
   setChatMessages: async (messages, options) => {
     runtime.setCalls.push({ messages, options });
   },
-  eventOn: () => () => {},
+  eventOn: () => ({ stop() {} }),
+  generateRaw: async config => {
+    runtime.requests.push(config);
+    return '互动回复';
+  },
   tavern_events: {
     CHATCOMPLETION_MODEL_CHANGED: 'chatcompletion_model_changed',
     MESSAGE_SENT: 'message_sent',
@@ -60,6 +64,7 @@ function makeSession(id, merged) {
 
 function createStore(message) {
   runtime = {
+    requests: [],
     messages: message === undefined ? [] : [{ message_id: 7, message }],
     setCalls: [],
     successes: [],
@@ -78,6 +83,79 @@ function createStore(message) {
   setActivePinia(createPinia());
   return useInteractionStore();
 }
+
+test('custom Gemini 3.8 Flash omits top_p without changing other models or the current API', async () => {
+  const store = createStore();
+  const api = store.settings.api;
+  Object.assign(api, { mode: 'custom', model: 'gemini-3.8-flash', apiurl: 'https://example.com/v1' });
+  store.draft = '测试';
+  await store.sendMessage();
+  assert.equal(runtime.requests[0].custom_api.top_p, 'unset');
+  assert.equal(runtime.requests[0].custom_api.model, api.model);
+
+  api.model = 'gemini-4-hydrogen';
+  await store.retryLastUserMessage();
+  assert.equal(runtime.requests[1].custom_api.top_p, undefined);
+
+  api.mode = 'current';
+  api.model = 'gemini-3.8-flash';
+  await store.retryLastUserMessage();
+  assert.equal(runtime.requests[2].custom_api, undefined);
+});
+
+test('custom API persists raw body inputs and sends typed YAML fields and a unique exclusion list', async () => {
+  const store = createStore();
+  const api = store.settings.api;
+  assert.equal(api.includeBody, '');
+  assert.equal(api.excludeBody, '');
+  Object.assign(api, {
+    mode: 'custom',
+    apiurl: 'https://example.com/v1',
+    key: 'test-key',
+    includeBody: 'response_format:\n  type: json_object\ntop_k: 50\nflag: false',
+    excludeBody: 'top_p, reasoning_effort，top_p\n seed\n',
+  });
+  store.persistSettings();
+  assert.deepEqual(runtime.variables.script.interactionInserterSettings.api, api);
+  store.draft = '测试';
+  await store.sendMessage();
+  const custom = runtime.requests[0].custom_api;
+  assert.equal(custom.source, 'custom');
+  assert.deepEqual(custom.custom_include_body, { response_format: { type: 'json_object' }, top_k: 50, flag: false });
+  assert.deepEqual(custom.custom_exclude_body, ['top_p', 'reasoning_effort', 'seed']);
+  assert.equal(custom.custom_include_headers.Authorization, 'Bearer test-key');
+
+  store.settings.api.includeBody = '';
+  store.settings.api.key = '';
+  await store.retryLastUserMessage();
+  assert.deepEqual(runtime.requests[1].custom_api.custom_include_body, {});
+  assert.equal(runtime.requests[1].custom_api.custom_include_headers.Authorization, '');
+  store.settings.api.excludeBody = '';
+  await store.retryLastUserMessage();
+  assert.equal(runtime.requests[2].custom_api.source, undefined);
+});
+
+test('invalid body YAML preserves the draft and previous reply and is ignored in current API mode', async () => {
+  const store = createStore();
+  store.settings.api.mode = 'custom';
+  store.draft = '已有消息';
+  await store.sendMessage();
+  const before = JSON.stringify(store.activeSession.messages);
+  store.draft = '保留草稿';
+  for (const input of ['top_k: [', '- top_p', '50']) {
+    store.settings.api.includeBody = input;
+    assert.match(store.bodyParamsError, /YAML/);
+    await store.sendMessage();
+    await store.retryLastUserMessage();
+    assert.equal(JSON.stringify(store.activeSession.messages), before);
+    assert.equal(store.draft, '保留草稿');
+    assert.equal(runtime.requests.length, 1);
+  }
+  store.settings.api.mode = 'current';
+  assert.equal(store.bodyParamsError, undefined);
+  await store.sendMessage();
+  assert.equal(runtime.requests[1].custom_api, undefined);
+});
 
 test('cancel merge removes every current-message context and restores merged sessions to pending', async () => {
   const store = createStore(

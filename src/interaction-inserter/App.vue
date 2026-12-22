@@ -3,7 +3,7 @@
     <section class="ii-workbench">
       <header class="ii-topbar">
         <div class="ii-title">
-          <strong>{{ store.view === 'settings' ? '设置' : '互动工作台-0.0.56' }}</strong>
+          <strong>{{ store.view === 'settings' ? '设置' : '互动工作台-0.0.58' }}</strong>
           <span>{{
             store.view === 'settings' ? '核心配置：API / 模式提示词 / 世界书插入' : '临时互动不会创建主聊天楼层'
           }}</span>
@@ -225,6 +225,30 @@
               {{ store.customApiModelsLoading ? '读取中' : '刷新模型' }}
             </button>
           </div>
+          <div v-if="store.settings.api.mode === 'custom'" class="ii-grid-2 ii-body-params">
+            <label>
+              <span>附加主体参数</span>
+              <textarea
+                v-model="store.settings.api.includeBody"
+                rows="3"
+                spellcheck="false"
+                :aria-invalid="Boolean(store.bodyParamsError)"
+                :placeholder="'response_format:\n  type: json_object\ntop_k: 50'"
+              />
+              <small v-if="store.bodyParamsError" role="alert">{{ store.bodyParamsError }}</small>
+              <small v-else>填写 YAML 对象，添加或覆盖请求体中的同名参数。</small>
+            </label>
+            <label>
+              <span>排除主体参数</span>
+              <textarea
+                v-model="store.settings.api.excludeBody"
+                rows="3"
+                spellcheck="false"
+                placeholder="top_p, reasoning_effort"
+              />
+              <small>用逗号或换行分隔顶层参数名。先合并，再排除。</small>
+            </label>
+          </div>
         </section>
 
         <section class="ii-setting-section">
@@ -421,7 +445,14 @@
           <button v-if="store.view === 'workbench'" class="ii-btn ii-primary" @click="store.mergeAndExit">
             合并并退出
           </button>
-          <button v-else class="ii-btn ii-primary" @click="store.view = 'workbench'">保存并返回</button>
+          <button
+            v-else
+            class="ii-btn ii-primary"
+            :disabled="!!store.bodyParamsError"
+            @click="store.view = 'workbench'"
+          >
+            保存并返回
+          </button>
         </div>
       </footer>
     </section>

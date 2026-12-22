@@ -1,3 +1,4 @@
+import { parse as parseYaml } from 'yaml';
 import {
   buildWorldbookContent,
   collectSendableInteractionHistory,
@@ -61,6 +62,8 @@ const ApiSettingsSchema = z
     apiurl: z.string().prefault(''),
     key: z.string().prefault(''),
     model: z.string().prefault('same_as_preset'),
+    includeBody: z.string().prefault(''),
+    excludeBody: z.string().prefault(''),
   })
   .prefault({});
 
@@ -894,16 +897,56 @@ export const useInteractionStore = defineStore('interaction-inserter', () => {
     return value;
   }
 
+  const bodyParams = computed(() => {
+    const api = settings.value.api;
+    if (api.mode !== 'custom') return {};
+    const exclude = _.uniq(
+      api.excludeBody
+        .split(/[,，\r\n]+/)
+        .map(key => key.trim())
+        .filter(Boolean),
+    );
+    const text = api.includeBody.trim();
+    if (!text && !exclude.length) return {};
+    try {
+      const include = text ? parseYaml(text, { maxAliasCount: 0 }) : {};
+      if (!_.isPlainObject(include)) {
+        return { error: '请填写 YAML 键值对，例如 top_k: 50。' };
+      }
+      return { include, exclude };
+    } catch (error) {
+      const line = _.get(error, 'linePos[0].line');
+      return { error: `YAML 格式有误${line ? `（第 ${line} 行）` : ''}，请检查缩进和冒号。` };
+    }
+  });
+  const bodyParamsError = computed(() => bodyParams.value.error);
+
+  function validateBodyParams() {
+    if (!bodyParamsError.value) return true;
+    toastr.warning(`附加主体参数：${bodyParamsError.value}`);
+    return false;
+  }
+
   function buildCustomApi(): CustomApiConfig | undefined {
     const api = settings.value.api;
     if (api.mode === 'current') {
       return undefined;
     }
-    return {
-      apiurl: api.apiurl.trim(),
-      key: api.key,
-      model: modelOverride(api.model),
-    };
+    const model = modelOverride(api.model);
+    const config: CustomApiConfig = { apiurl: api.apiurl.trim(), key: api.key, model };
+    // LiteLLM 会拒绝该模型继承的 top_p。显式附加的参数仍由酒馆后端合并。
+    if (model === 'gemini-3.8-flash') config.top_p = 'unset';
+    const { include, exclude } = bodyParams.value;
+    if (include) {
+      // 两个主体参数字段仅在 custom 源生效。覆盖空项，避免混入主聊天的参数或凭据。
+      config.source = 'custom';
+      config.custom_include_body = include;
+      config.custom_exclude_body = exclude;
+      if (config.apiurl) {
+        config.custom_include_headers = { Authorization: api.key ? `Bearer ${api.key}` : '' };
+      }
+    }
+    return config;
   }
 
   function shouldRequestInteractionToolResult(): boolean {
@@ -1022,7 +1065,7 @@ export const useInteractionStore = defineStore('interaction-inserter', () => {
       toastr.warning('请先创建一个互动');
       return;
     }
-    if (!input || isGenerating.value) return;
+    if (!input || isGenerating.value || !validateBodyParams()) return;
     if (session.mode !== 'scene' && !session.characterId) {
       toastr.warning('请先为该会话选择角色');
       return;
@@ -1037,7 +1080,7 @@ export const useInteractionStore = defineStore('interaction-inserter', () => {
   async function retryLastUserMessage() {
     const session = activeSession.value;
     const userMessage = lastUserMessage();
-    if (!session || !userMessage || isGenerating.value) return;
+    if (!session || !userMessage || isGenerating.value || !validateBodyParams()) return;
 
     const userIndex = session.messages.findIndex(message => message.id === userMessage.id);
     if (userIndex < 0) return;
@@ -1351,6 +1394,7 @@ export const useInteractionStore = defineStore('interaction-inserter', () => {
     isGenerating,
     activeGenerationSessionId,
     currentTavernModel,
+    bodyParamsError,
     customApiModels,
     customApiModelsLoading,
     tavernPresetNames,

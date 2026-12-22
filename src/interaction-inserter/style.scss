@@ -471,6 +471,32 @@
   resize: vertical;
 }
 
+.ii-body-params {
+  margin-top: 12px;
+  align-items: start;
+
+  textarea {
+    min-height: 80px;
+    font-family: ui-monospace, Consolas, monospace;
+    line-height: 1.5;
+  }
+
+  small {
+    color: #56667b;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.5;
+  }
+
+  textarea[aria-invalid='true'] {
+    border-color: #b42318;
+  }
+
+  [role='alert'] {
+    color: #b42318;
+  }
+}
+
 .ii-macro-table {
   display: grid;
   overflow: hidden;
