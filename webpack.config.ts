@@ -189,9 +189,6 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
   const script_filepath = path.parse(entry.script);
 
   return (_env, argv) => ({
-    experiments: {
-      outputModule: true,
-    },
     devtool: argv.mode === 'production' ? 'source-map' : 'eval-source-map',
     watchOptions: {
       ignored: ['**/dist', '**/node_modules'],
@@ -199,6 +196,7 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
     entry: path.join(import.meta.dirname, entry.script),
     target: 'browserslist',
     output: {
+      module: true,
       devtoolNamespace: 'tavern_helper_template',
       devtoolModuleFilenameTemplate: info => {
         const resource_path = decodeURIComponent(info.resourcePath.replace(/^\.\//, ''));
