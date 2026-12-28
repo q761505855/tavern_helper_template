@@ -189,6 +189,12 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
   const script_filepath = path.parse(entry.script);
 
   return (_env, argv) => ({
+<<<<<<< HEAD
+=======
+    experiments: {
+      outputModule: true,
+    },
+>>>>>>> 135863a89f267e140fb7ab2d416c3c0bb8efa12d
     devtool: argv.mode === 'production' ? 'source-map' : 'eval-source-map',
     watchOptions: {
       ignored: ['**/dist', '**/node_modules'],
@@ -196,7 +202,10 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
     entry: path.join(import.meta.dirname, entry.script),
     target: 'browserslist',
     output: {
+<<<<<<< HEAD
       module: true,
+=======
+>>>>>>> 135863a89f267e140fb7ab2d416c3c0bb8efa12d
       devtoolNamespace: 'tavern_helper_template',
       devtoolModuleFilenameTemplate: info => {
         const resource_path = decodeURIComponent(info.resourcePath.replace(/^\.\//, ''));
@@ -523,8 +532,11 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
       }
 
       if (
+<<<<<<< HEAD
         request === 'pinia' ||
         request.startsWith('pinia/') ||
+=======
+>>>>>>> 135863a89f267e140fb7ab2d416c3c0bb8efa12d
         request.startsWith('-') ||
         request.startsWith('.') ||
         request.startsWith('/') ||
@@ -561,9 +573,23 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
       const cdn = {
         sass: 'https://jspm.dev/sass',
       };
+<<<<<<< HEAD
       return callback(
         null,
         'module-import ' + (cdn[request as keyof typeof cdn] ?? `https://testingcf.jsdelivr.net/npm/${request}/+esm`),
+=======
+      const package_json = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'package.json'), 'utf-8')) as {
+        dependencies?: Record<string, string>;
+        devDependencies?: Record<string, string>;
+      };
+      const package_versions = { ...package_json.devDependencies, ...package_json.dependencies };
+      const version = package_versions[request]?.replace(/^[~^]/, '');
+      const versioned_request = /^[.\d]+$/.test(version) ? `${request}@${version}` : request;
+      return callback(
+        null,
+        'module-import ' +
+          (cdn[request as keyof typeof cdn] ?? `https://testingcf.jsdelivr.net/npm/${versioned_request}/+esm`),
+>>>>>>> 135863a89f267e140fb7ab2d416c3c0bb8efa12d
       );
     },
   });
